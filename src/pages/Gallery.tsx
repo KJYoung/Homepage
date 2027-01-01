@@ -1,533 +1,228 @@
-import { faPause, faPlay, faSliders } from "@fortawesome/free-solid-svg-icons";
+import { useLayoutEffect, useRef } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { faArrowLeft, faChevronDown } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React, { useEffect, useMemo, useState } from "react";
-import { useSelector } from "react-redux";
-import { useSearchParams } from "react-router-dom";
 import styled from "styled-components";
-import CustomCheckbox from "../customs/CustomCheckbox";
-import CustomImageSlider, { ImageInfoPairsType } from "../customs/CustomImageSlider";
-import {
-  AUSTRIA_images,
-  BELGIUM_images,
-  CZECH_images,
-  FRANCE_images,
-  GREECE_images,
-  HUNGARY_images,
-  ITALY_images,
-  JAPAN_images,
-  NETHERLANDS_images,
-  SPAIN_images,
-  SWISS_images,
-  TURKIYE_images,
-} from "../DATA/Gallery_URL";
-import { selectCore } from "../store/slices/core";
+import CustomImageSlider from "../customs/CustomImageSlider";
+import { galleryAlbums } from "../DATA/Gallery_URL";
+import { ArchiveHeader, ArchiveSection } from "../styles/Archive";
+import { previewURL } from "../utils/gallery";
 
-export enum CATEGORY {
-  NONE = 0,
-  FRANCE = 1,
-  BELGIUM = 2,
-  NETHERLANDS = 3,
-  SWISS = 4,
-  TURKIYE = 5,
-  GREECE = 6,
-  ITALY = 7,
-  JAPAN = 8,
-  AUSTRIA = 9,
-  HUNGARY = 10,
-  CZECH = 11,
-  SPAIN = 12,
-}
-
-type CategoryItem = {
-  key: string;
-  value: CATEGORY;
-  label: string;
-  emoji: string;
-  defaultMapQuery: string;
-  images: ImageInfoPairsType[];
-};
-
-const GALLERY_CATEGORIES: CategoryItem[] = [
-  {
-    key: "france",
-    value: CATEGORY.FRANCE,
-    label: "Paris, Colmar, Strasbourg",
-    emoji: "🇫🇷",
-    defaultMapQuery: "Paris France",
-    images: FRANCE_images,
-  },
-  {
-    key: "belgium",
-    value: CATEGORY.BELGIUM,
-    label: "Brussels, Antwerpen",
-    emoji: "🇧🇪",
-    defaultMapQuery: "Brussels Belgium",
-    images: BELGIUM_images,
-  },
-  {
-    key: "netherlands",
-    value: CATEGORY.NETHERLANDS,
-    label: "Amsterdam",
-    emoji: "🇳🇱",
-    defaultMapQuery: "Amsterdam Netherlands",
-    images: NETHERLANDS_images,
-  },
-  {
-    key: "swiss",
-    value: CATEGORY.SWISS,
-    label: "Bern, Interlaken, Jungfrau",
-    emoji: "🇨🇭",
-    defaultMapQuery: "Interlaken Switzerland",
-    images: SWISS_images,
-  },
-  {
-    key: "turkiye",
-    value: CATEGORY.TURKIYE,
-    label: "Istanbul, Cappadocia",
-    emoji: "🇹🇷",
-    defaultMapQuery: "Istanbul Turkiye",
-    images: TURKIYE_images,
-  },
-  {
-    key: "greece",
-    value: CATEGORY.GREECE,
-    label: "Santorini, Athens",
-    emoji: "🇬🇷",
-    defaultMapQuery: "Athens Greece",
-    images: GREECE_images,
-  },
-  {
-    key: "italy",
-    value: CATEGORY.ITALY,
-    label: "Rome, Vatican, Venice",
-    emoji: "🇮🇹",
-    defaultMapQuery: "Rome Italy",
-    images: ITALY_images,
-  },
-  {
-    key: "japan",
-    value: CATEGORY.JAPAN,
-    label: "Fukuoka, Tokyo, Kyoto",
-    emoji: "🇯🇵",
-    defaultMapQuery: "Tokyo Japan",
-    images: JAPAN_images,
-  },
-  {
-    key: "austria",
-    value: CATEGORY.AUSTRIA,
-    label: "Vienna",
-    emoji: "🇦🇹",
-    defaultMapQuery: "Vienna Austria",
-    images: AUSTRIA_images,
-  },
-  {
-    key: "hungary",
-    value: CATEGORY.HUNGARY,
-    label: "Budapest",
-    emoji: "🇭🇺",
-    defaultMapQuery: "Budapest Hungary",
-    images: HUNGARY_images,
-  },
-  {
-    key: "czech",
-    value: CATEGORY.CZECH,
-    label: "Prague",
-    emoji: "🇨🇿",
-    defaultMapQuery: "Prague Czech Republic",
-    images: CZECH_images,
-  },
-  {
-    key: "spain",
-    value: CATEGORY.SPAIN,
-    label: "Barcelona",
-    emoji: "🇪🇸",
-    defaultMapQuery: "Barcelona Spain",
-    images: SPAIN_images,
-  },
+const conferences = [
+  ["ICRA 2024", "Yokohama", "🇯🇵"],
+  ["IROS 2024", "Abu Dhabi", "🇦🇪"],
+  ["CoRL 2025", "Seoul", "🇰🇷"],
+  ["ICRA 2026", "Vienna", "🇦🇹"],
 ];
 
-const CONFERENCE_TRAVELS = [
-  "ICRA 2024 - 🇯🇵 Yokohama",
-  "IROS 2024 - 🇦🇪 Abu Dhabi",
-  "CoRL 2025 - 🇰🇷 Seoul",
-  "ICRA 2026 - 🇦🇹 Vienna",
-];
+const photoCount = galleryAlbums.reduce((sum, album) => sum + album.images.length, 0);
 
-const SPEED_OPTIONS = [
-  { label: "3 sec", value: 3000 },
-  { label: "5 sec", value: 5000 },
-  { label: "8 sec", value: 8000 },
-];
+function Gallery() {
+  const [params, setParams] = useSearchParams();
+  const selected = galleryAlbums.find(album => album.key === params.get("category"));
+  const previous = useRef(selected);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-const createMapsSearchUrl = (query: string) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  function albumParams(key?: string) {
+    const next = new URLSearchParams(params);
+    if (key) next.set("category", key);
+    else next.delete("category");
+    return next;
+  }
 
-const parseCategoryFromParams = (searchParams: URLSearchParams): CATEGORY => {
-  const queryCategory = searchParams.get("category");
-  if (!queryCategory) return CATEGORY.NONE;
-
-  const matchedCategory = GALLERY_CATEGORIES.find((item) => item.key === queryCategory);
-  return matchedCategory?.value ?? CATEGORY.NONE;
-};
-
-interface IPropsGallery {
-  isMobile: boolean;
-}
-
-function Gallery({ isMobile }: IPropsGallery) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [category, setCategory] = useState<CATEGORY>(() => parseCategoryFromParams(searchParams));
-  const [periodicChange, setPeriodicChange] = useState(false);
-  const [playbackMs, setPlaybackMs] = useState(5000);
-  const { windowSize } = useSelector(selectCore);
-
-  useEffect(() => {
-    const categoryFromUrl = parseCategoryFromParams(searchParams);
-    setCategory((prev) => (prev === categoryFromUrl ? prev : categoryFromUrl));
-  }, [searchParams]);
-
-  useEffect(() => {
-    const nextSearchParams = new URLSearchParams(searchParams);
-    const matchedCategory = GALLERY_CATEGORIES.find((item) => item.value === category);
-
-    if (matchedCategory) {
-      nextSearchParams.set("category", matchedCategory.key);
-    } else {
-      nextSearchParams.delete("category");
+  useLayoutEffect(() => {
+    if (selected) {
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    } else if (previous.current) {
+      document.getElementById(`album-${previous.current.key}`)?.focus();
     }
+    previous.current = selected;
+  }, [selected]);
 
-    if (nextSearchParams.toString() !== searchParams.toString()) {
-      setSearchParams(nextSearchParams, { replace: true });
-    }
-  }, [category, searchParams, setSearchParams]);
-
-  const selectedCategory = useMemo(
-    () => GALLERY_CATEGORIES.find((item) => item.value === category),
-    [category]
-  );
-  const selectedImages = useMemo(() => {
-    if (!selectedCategory || selectedCategory.images.length === 0) return undefined;
-    const fallbackLocation = createMapsSearchUrl(selectedCategory.defaultMapQuery);
-    return selectedCategory.images.map((image) => (image.location ? image : { ...image, location: fallbackLocation }));
-  }, [selectedCategory]);
-  const [galleryWidth, galleryHeight] = [windowSize[0], (windowSize[1] * 560) / 1200];
-  const compactLayout = isMobile || windowSize[0] < 860;
-  const autoPlayEnabled = periodicChange && Boolean(selectedImages);
+  if (selected) {
+    return (
+      <ArchiveSection aria-label="Travel gallery">
+        <AlbumBar>
+          <Link to={{ search: albumParams().toString() }}>
+            <FontAwesomeIcon icon={faArrowLeft} /> All albums
+          </Link>
+          <div>
+            <h1 ref={heading} tabIndex={-1}>{selected.country} <FontAwesomeIcon icon={faChevronDown} /></h1>
+            <select
+              aria-label="Switch album"
+              value={selected.key}
+              onChange={event => setParams(albumParams(event.target.value))}
+            >
+              {galleryAlbums.map(({ key, country }) => <option key={key} value={key}>{country}</option>)}
+            </select>
+          </div>
+          <span>{selected.cities}</span>
+        </AlbumBar>
+        <CustomImageSlider key={selected.key} album={selected} />
+      </ArchiveSection>
+    );
+  }
 
   return (
-    <GalleryPage>
-      <TravelSummaryCard>
-        <TravelSummaryEyebrow>Conferences</TravelSummaryEyebrow>
-        <TravelSummaryTitle>International Conferences Attended</TravelSummaryTitle>
-        <TravelSummaryList>
-          {CONFERENCE_TRAVELS.map((item) => (
-            <TravelSummaryItem key={item}>{item}</TravelSummaryItem>
+    <ArchiveSection aria-label="Travel gallery">
+      <ArchiveHeader>
+        <h1>Travel Gallery</h1>
+        <span>{galleryAlbums.length} albums &nbsp;·&nbsp; {photoCount} photos</span>
+      </ArchiveHeader>
+      <Albums>
+        {galleryAlbums.map(({ key, country, cities, images, cover }) => {
+          const image = (cover && images.find(item => item.url.endsWith(`/${cover}`))) || images[0];
+          return (
+            <AlbumLink key={key} id={`album-${key}`} to={{ search: albumParams(key).toString() }}>
+              <div>
+                <img src={previewURL(image, 768)} alt="" loading="lazy" decoding="async" />
+              </div>
+              <h2>{country}</h2>
+              <small>{images.length} {images.length === 1 ? "photo" : "photos"}</small>
+              <p>{cities}</p>
+            </AlbumLink>
+          );
+        })}
+      </Albums>
+      <ConferenceSection>
+        <h2>Conferences attended</h2>
+        <ul>
+          {conferences.map(([event, city, flag]) => (
+            <li key={event}>
+              <strong>{event}</strong>
+              <span><span aria-hidden="true">{flag}</span> {city}</span>
+            </li>
           ))}
-        </TravelSummaryList>
-      </TravelSummaryCard>
-
-      <HeroCard>
-        <HeroTitle>Travel Gallery</HeroTitle>
-        <HeroDescription>
-          Pick a trip category and browse with keyboard, swipe, thumbnails, and fullscreen mode.
-        </HeroDescription>
-      </HeroCard>
-
-      <CategoryGrid>
-        {GALLERY_CATEGORIES.map((item) => (
-          <CategoryCard
-            key={item.key}
-            type="button"
-            onClick={() => setCategory(item.value)}
-            $active={item.value === category}
-            aria-pressed={item.value === category}
-          >
-            <CategoryEmoji>{item.emoji}</CategoryEmoji>
-            <CategoryTitle>{item.label}</CategoryTitle>
-            <CategoryCount>{item.images.length} photos</CategoryCount>
-          </CategoryCard>
-        ))}
-      </CategoryGrid>
-
-      <StatusBar>
-        {selectedCategory ? (
-          <StatusText>
-            {selectedCategory.emoji} {selectedCategory.label} selected • {selectedCategory.images.length} photos
-            {autoPlayEnabled ? ` • Auto ${playbackMs / 1000}s` : ""}
-          </StatusText>
-        ) : (
-          <StatusText>Select any category to begin. Newly added categories will appear here once photos are added.</StatusText>
-        )}
-      </StatusBar>
-
-      <GalleryStage>
-        {selectedImages ? (
-          <ViewerSection>
-            <CustomImageSlider
-              _width={galleryWidth}
-              _height={galleryHeight}
-              images={selectedImages}
-              showBullets={true}
-              showNavs={true}
-              slideShow={{ periodicChange: periodicChange ? playbackMs : 99999, transTime: 0.42 }}
-            />
-            <ViewerToolbar $compact={compactLayout}>
-              <ToolbarTitle>
-                <FontAwesomeIcon icon={faSliders} />
-                Playback
-              </ToolbarTitle>
-              <ToolbarControls>
-                <ToggleLabel>
-                  <CustomCheckbox checked={periodicChange} onClickListener={() => setPeriodicChange((prev) => !prev)} />
-                  <span>{periodicChange ? "Auto-play on" : "Auto-play off"}</span>
-                  <FontAwesomeIcon icon={periodicChange ? faPlay : faPause} />
-                </ToggleLabel>
-
-                <SpeedChipGroup>
-                  {SPEED_OPTIONS.map((speedOption) => (
-                    <SpeedChip
-                      key={speedOption.value}
-                      type="button"
-                      onClick={() => setPlaybackMs(speedOption.value)}
-                      $active={playbackMs === speedOption.value}
-                      disabled={!periodicChange}
-                    >
-                      {speedOption.label}
-                    </SpeedChip>
-                  ))}
-                </SpeedChipGroup>
-              </ToolbarControls>
-            </ViewerToolbar>
-          </ViewerSection>
-        ) : (
-          <EmptyPanel>
-            <h3>Choose a category</h3>
-            <p>Use the category cards above to open photos.</p>
-          </EmptyPanel>
-        )}
-      </GalleryStage>
-    </GalleryPage>
+        </ul>
+      </ConferenceSection>
+    </ArchiveSection>
   );
 }
 
-const GalleryPage = styled.div`
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-bottom: 8px;
-`;
-
-const TravelSummaryCard = styled.div`
-  border-radius: 18px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-subtle);
-  padding: 18px 22px;
-`;
-
-const TravelSummaryEyebrow = styled.div`
-  color: var(--color-text-faint);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-`;
-
-const TravelSummaryTitle = styled.h2`
-  color: var(--color-text-strong);
-  font-size: 22px;
-  font-weight: 700;
-  margin-bottom: 10px;
-`;
-
-const TravelSummaryList = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-`;
-
-const TravelSummaryItem = styled.div`
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: var(--shadow-subtle);
-`;
-
-const HeroCard = styled.div`
-  border-radius: 20px;
-  background: linear-gradient(145deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-subtle);
-  padding: 22px 24px;
-`;
-
-const HeroTitle = styled.h2`
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--color-text-strong);
-  letter-spacing: 0.2px;
-`;
-
-const HeroDescription = styled.p`
-  margin-top: 8px;
-  font-size: 15px;
-  color: var(--color-text-muted);
-  line-height: 1.45;
-`;
-
-const ToggleLabel = styled.div`
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--color-text);
-  font-weight: 600;
-  font-size: 13px;
-`;
-
-const CategoryGrid = styled.div`
+const Albums = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 11px;
-`;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 18px;
 
-const CategoryCard = styled.button<{ $active: boolean }>`
-  border-radius: 16px;
-  border: ${({ $active }) => ($active ? "2px solid var(--umich-navy)" : "1px solid var(--color-border)")};
-  background: ${({ $active }) => ($active ? "linear-gradient(160deg, var(--umich-maize-wash) 0%, var(--color-surface) 100%)" : "var(--color-surface)")};
-  padding: 12px 13px;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: ${({ $active }) =>
-    $active ? "var(--shadow-card)" : "var(--shadow-subtle)"};
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  > :first-child:nth-last-child(odd) { grid-column: span 2; }
 
-  &:hover {
-    border-color: var(--umich-maize-deep);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-card);
+  @media (max-width: 1000px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+
+  @media (max-width: 540px) {
+    grid-template-columns: minmax(0, 1fr);
+    > :first-child:nth-last-child(odd) { grid-column: auto; }
   }
 `;
 
-const CategoryEmoji = styled.div`
-  font-size: 19px;
+const AlbumLink = styled(Link)`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 4px 6px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  border-radius: 10px;
+
+  div {
+    grid-column: 1 / -1;
+    height: clamp(180px, 17vw, 235px);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--color-surface-muted);
+    margin-bottom: 7px;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 450ms ease;
+  }
+
+  h2 {
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+    color: var(--color-text-strong);
+    transition: color 180ms;
+  }
+
+  small { font-size: 12px; font-variant-numeric: tabular-nums; }
+  p { grid-column: 1 / -1; font-size: 14px; }
+  &:hover h2, &:focus-visible h2 { color: var(--color-link); }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover img { transform: scale(1.035); }
+  }
+
+  @media (max-width: 1000px) {
+    div { height: auto; aspect-ratio: 1.7; }
+    &:first-child:nth-last-child(odd) div { aspect-ratio: 2.4; }
+  }
+
+  @media (max-width: 540px) {
+    div, &:first-child:nth-last-child(odd) div { aspect-ratio: 2.14; }
+  }
 `;
 
-const CategoryTitle = styled.div`
-  margin-top: 6px;
+const ConferenceSection = styled.section`
+  margin-top: 36px;
+  padding-top: 26px;
+  border-top: 1px solid var(--color-border);
   color: var(--color-text-strong);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.32;
-`;
 
-const CategoryCount = styled.div`
-  margin-top: 5px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-`;
+  h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px 18px;
+    margin-top: 20px;
+  }
+  li { display: grid; gap: 5px; font-size: 14px; line-height: 1.4; }
+  li span { color: var(--color-text-muted); }
 
-const StatusBar = styled.div`
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  box-shadow: var(--highlight-inset-soft);
-  padding: 10px 13px;
-`;
-
-const StatusText = styled.span`
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-`;
-
-const GalleryStage = styled.div`
-  width: 100%;
-  min-height: 580px;
-  display: flex;
-  justify-content: center;
-`;
-
-const ViewerSection = styled.div`
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  row-gap: 8px;
-`;
-
-const ViewerToolbar = styled.div<{ $compact: boolean }>`
-  width: min(100%, 1200px);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: 12px;
-  box-shadow: var(--shadow-subtle);
-  padding: 8px 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-direction: ${({ $compact }) => ($compact ? "column" : "row")};
-  align-items: ${({ $compact }) => ($compact ? "flex-start" : "center")};
-`;
-
-const ToolbarTitle = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-`;
-
-const ToolbarControls = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-`;
-
-const SpeedChipGroup = styled.div`
-  display: inline-flex;
-  gap: 6px;
-`;
-
-const SpeedChip = styled.button<{ $active: boolean }>`
-  border: 1px solid ${({ $active }) => ($active ? "var(--umich-navy)" : "var(--color-border-strong)")};
-  border-radius: 999px;
-  background: ${({ $active }) => ($active ? "var(--umich-maize-wash)" : "var(--color-surface-subtle)")};
-  color: ${({ $active }) => ($active ? "var(--umich-navy)" : "var(--color-text-muted)")};
-  font-size: 12px;
-  font-weight: 700;
-  padding: 5px 10px;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: default;
+  @media (max-width: 760px) {
+    ul { grid-template-columns: repeat(2, 1fr); }
   }
 `;
 
-const EmptyPanel = styled.div`
-  width: min(100%, 900px);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 16px;
-  padding: 30px;
-  background: var(--color-surface-subtle);
-  color: var(--color-text-muted);
+const AlbumBar = styled.div`
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  row-gap: 8px;
+  gap: 16px;
+  margin-bottom: 16px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+
+  a { color: var(--color-link); font-weight: 600; padding-block: 10px; }
+  a svg { margin-right: 5px; }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  div {
+    position: relative;
+    border-left: 1px solid var(--color-border-strong);
+    padding-left: 16px;
+    color: var(--color-text-strong);
+    font-size: clamp(19px, 3.5vw, 26px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.35;
+  }
+
+  h1 svg { font-size: 13px; vertical-align: middle; }
+  div:hover, div:has(select:focus-visible) { color: var(--color-link); }
+  div:has(select:focus-visible) h1 { outline: 2px solid var(--color-link); outline-offset: 3px; }
+  select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+
+  @media (max-width: 680px) {
+    > span { display: none; }
+    gap: 12px;
+    div { padding-left: 12px; }
+  }
 `;
 
 export default Gallery;

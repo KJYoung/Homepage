@@ -2,7 +2,7 @@ import { faHome, faPhotoFilm, faScroll } from "@fortawesome/free-solid-svg-icons
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useDispatch, useSelector } from "react-redux";
 import styled from "styled-components";
-import { PORTRAIT2_SMALL_URL } from "../DATA/Public_URL";
+import { PROFILE_ICON_URL } from "../DATA/Public_URL";
 import { coreActions, selectCore, TabState } from "../store/slices/core";
 import { LANGUAGE } from "../utils/Language";
 import { useNavigate } from "react-router-dom";
@@ -65,7 +65,7 @@ const Header = ({ isMobile }: IPropsHeader) => {
     <HeaderRoot className="no-select">
       <HeaderInner>
         <BrandButton type="button" onClick={() => goTo(TabState.PUBLIC, NAV_MAIN_PAGE)}>
-          <BrandPortrait src={PORTRAIT2_SMALL_URL} alt="Junyoung Kim portrait" />
+          <BrandPortrait src={PROFILE_ICON_URL} alt="" />
           <BrandText>
             <strong>Junyoung Kim</strong>
             <span>Personal Archive</span>
@@ -143,7 +143,7 @@ const BrandPortrait = styled.img`
   border-radius: 11px;
   object-fit: cover;
   object-position: center;
-  border: 1px solid var(--umich-maize-deep);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-subtle);
 `;
 

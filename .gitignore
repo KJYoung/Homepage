@@ -11,6 +11,7 @@
 
 # production
 /build
+/public/gallery/previews/
 
 # misc
 .DS_Store

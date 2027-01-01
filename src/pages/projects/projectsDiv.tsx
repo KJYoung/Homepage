@@ -72,7 +72,6 @@ export const ProjectsDiv = () => {
     <SectionRoot>
       <SectionHeader>
         <ProjectSectionTitle>Projects</ProjectSectionTitle>
-        {/* <HeaderMeta>{PROJECT_ITEMS.length} highlighted works</HeaderMeta> */}
       </SectionHeader>
 
       <CardsColumn>
@@ -141,12 +140,6 @@ const SectionHeader = styled.div`
 const ProjectSectionTitle = styled.h3`
   color: var(--color-text-strong);
   font-size: 21px;
-  font-weight: 700;
-`;
-
-const HeaderMeta = styled.span`
-  color: var(--color-text-muted);
-  font-size: 12px;
   font-weight: 700;
 `;
 

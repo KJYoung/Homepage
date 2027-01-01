@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { H1, H4, H5, LinkSpan, SPAN } from "../customs/Spans";
 import { notificationSuccess } from "../utils/sendNoti";
-import { useNavigate } from "react-router-dom";
-import { PublicationWrapperDiv } from "./publications/PublicationContents";
+import { PublicationsMain } from "./publications/PublicationsMain";
 import { BR } from "../customs/Basics";
 import { FlexColumnStart, FlexRowSpaceBetweenEnd } from "../customs/Divs";
 import { ProjectsDiv } from "./projects/projectsDiv";
@@ -72,7 +71,6 @@ const ActionIcon = ({ icon }: { icon: string }) => {
 };
 
 const MainPage = () => {
-    const navigate = useNavigate();
     const [revealedEmail, setRevealedEmail] = useState("");
     const [isEmailRevealing, setIsEmailRevealing] = useState(false);
     const revealIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -121,11 +119,10 @@ const MainPage = () => {
         }, 38);
     };
 
-    const CVGoogleLinkID = "1MWuxEqLO_bV-DrOa_GCJ4PBJG4INh9px";
     const actionLinks = [
         {
             label: "CV",
-            href: `https://drive.google.com/file/d/${CVGoogleLinkID}/view?usp=sharing`,
+            href: `https://drive.google.com/file/d/1ecEc64D8drp2MNQ9M3F0KqeK2PphwrxI/view?usp=sharing`,
             icon: "download",
         },
         ...SOCIAL_LINKS,
@@ -152,8 +149,10 @@ const MainPage = () => {
                         <LinkSpan content="Naval Architecture & Marine Engineering" targetUrl="https://name.engin.umich.edu/"/>
                         {' '}at the{' '}
                         <LinkSpan content="University of Michigan" targetUrl="https://umich.edu/"/>
-                        , advised by Prof.{' '}
+                        . I work with my advisor, Prof.{' '}
                         <LinkSpan content="Alan Papalia" targetUrl="https://alanpapalia.github.io/"/>
+                        , in the{' '}
+                        <LinkSpan content="Robotic Exploration Lab (RobEx)" targetUrl="https://robex.engin.umich.edu/"/>
                         .
                     </IntroParagraph>
                     <IntroParagraph marginRight="10px" fontSize="18px" lineHeight={1.3} $spaced>
@@ -231,7 +230,7 @@ const MainPage = () => {
                 {RESEARCH_INTERESTS.map((interest) => <InterestChip key={interest}>{interest}</InterestChip>)}
             </InterestsWrap>
         </ProfileSection>
-        <PublicationWrapperDiv navigate={navigate} isDetail={false} viewMode="compact" />
+        <PublicationsMain compact />
         <ProjectsDiv />
     </PublicWrapper>
 };

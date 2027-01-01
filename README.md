@@ -1,7 +1,20 @@
 # HOMEPAGE for @KJYOUNG
 ## Available Scripts
+- Use Node.js 20.3+ and run `yarn install` to install the development tools, including Sharp.
 - `yarn start` for localhost playing.   
 - `yarn deploy` for gh-pages deployment.   
+
+## Maintaining the gallery
+1. Add the original photo to `public/gallery/<COUNTRY>/`. A name such as `20230221_Venice25.jpg` supplies the date and city for the caption and map.
+2. Add its URL and descriptive `alt` text to the corresponding array in `src/DATA/Gallery_URL.tsx`. Optional fields include `title`, `subtitle`, `description` and a Google Maps URL in `location`. An album appears when its first photo is added. Set `cover` to a filename to feature a particular photo.
+3. Starting or building the site generates 240, 768 and 1440 px WebP previews. Run `yarn gallery:previews` after adding photos with the dev server open. Git ignores the generated files under `public/gallery/previews/`.
+
+## Publications
+In `src/pages/publications/PublicationContents.tsx`, edit `selectedPublications` to choose the papers and their order on the home page. The full archive uses `publications`. Use `imgURL` for the preview and `imgModalURL` for a single enlarged figure. Set `methodFigures` to open multiple captioned figures from the thumbnail.
+
+FoveaNav uses the [architecture diagram](https://foveanav.github.io/assets/figures/fig2_foveanav.webp) for both the preview and the first enlarged figure. The second figure shows the [gaze sequence](https://foveanav.github.io/assets/figures/fig13_saccade.webp).
+
+The IROS 2024 percentage compares the [four papers in session TuAT2](https://www.proceedings.com/content/077/077922webtoc.pdf#page=40) with [all 1,587 accepted conference papers](https://www.omron.com/global/en/news/2024/10/c1011.html). The size of the award's eligible pool is unknown.
 
 ## ABOUT
 - Entrypoint @ `index.tsx`   
@@ -32,4 +45,4 @@ Gallery Font : Helvetica. Bold. 24pt. (After the France 19th; Fracne 1-18's font
 2026.03.08. **Design Updates**: Projects, Research Interests, Portrait Modal + Main Tab Width for mobile   
 2026.03.30. Update UMich Status + Reveal Email
 2026.09.04. Update my status (UMich)
-...   
+2027.01.01. Added FoveaNav, refreshed the publication list and introduced responsive travel albums.

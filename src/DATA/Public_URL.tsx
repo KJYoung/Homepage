@@ -1,11 +1,13 @@
-import { GOOGLE_DRIVE_ROOT } from "./Gallery_URL";
+const MAX_WIDTH_GOOGLE_DRIVE = 10000;
+export const GOOGLE_DRIVE_ROOT = (id: string) => `https://drive.google.com/thumbnail?id=${id}&sz=w${MAX_WIDTH_GOOGLE_DRIVE}`;
 
 export const PUBLIC_ROOT = process.env.PUBLIC_URL + "/public/";
 export const PUBLICATION_FIG_ROOT = process.env.PUBLIC_URL + "/gallery/Publications/";
 
 export const PORTRAIT1_URL = PUBLIC_ROOT + "Portrait_220102.jpg";
 export const PORTRAIT2_URL = PUBLIC_ROOT + "Portrait_260307.jpg";
-export const PORTRAIT2_SMALL_URL = PUBLIC_ROOT + "Portrait_260307_Gemini_64x64.png";
+export const PROFILE_PHOTO_URL = PUBLIC_ROOT + "Portrait_current.jpg";
+export const PROFILE_ICON_URL = PUBLIC_ROOT + "Portrait-96.png";
 
 export const ARXIV_ICON_URL = PUBLICATION_FIG_ROOT + 'arxiv.svg';
 export const YOUTUBE_ICON_URL = PUBLICATION_FIG_ROOT + 'youtube.svg';

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import './App.css';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import GlobalStyles from './styles/GlobalStyles';
@@ -14,7 +14,6 @@ import { GaussianSemanticMapping } from './pages/publications/GaussianSemanticMa
 import styled from 'styled-components';
 import Header from './components/Header';
 import Footer from './components/Footer';
-import Gallery from './pages/Gallery';
 import Private from './pages/Private';
 import MainPage from './pages/MainPage';
 import { DSTEvSemMapping } from './pages/publications/DSTEvSemMapping';
@@ -24,9 +23,15 @@ export const NAV_PRIV_PAGE = '/private';
 export const NAV_PROJ_PAGE = '/Projects';
 export const NAV_GALL_PAGE = '/gallery';
 
+const Gallery = lazy(() => import('./pages/Gallery'));
+
 const RouteTabSync = () => {
   const dispatch = useDispatch();
   const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   useEffect(() => {
     let selectedTab = TabState.PUBLIC;
@@ -72,7 +77,11 @@ function App() {
         <Body>
           <Routes>
             <Route path={NAV_MAIN_PAGE} element={<MainPage />} />
-            <Route path={NAV_GALL_PAGE} element={<Gallery isMobile={false}/>} />
+            <Route path={NAV_GALL_PAGE} element={
+              <Suspense fallback={<p role="status">Loading gallery…</p>}>
+                <Gallery />
+              </Suspense>
+            } />
             <Route path={NAV_PRIV_PAGE} element={<Private />} />
 
             <Route path={`${NAV_PROJ_PAGE}`} element={<PublicationsMain />} />

@@ -1,659 +1,427 @@
 import {
-  faChevronLeft,
-  faChevronRight,
-  faLocationDot,
-  faMaximize,
-  faXmark,
+  faChevronLeft, faChevronRight, faExpand, faLocationDot, faPause, faPlay, faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styled from "styled-components";
+import type { Album, GalleryImage } from "../DATA/Gallery_URL";
+import { photoDetails, previewURL } from "../utils/gallery";
+import { ImageDialog } from "./ImageDialog";
 
-const SWIPE_THRESHOLD = 46;
-
-export type ImageInfoPairsType = {
-  url: string;
-  title?: string;
-  subtitle?: string;
-  description?: string;
-  location?: string;
+type FilmstripProps = {
+  images: GalleryImage[];
+  index: number;
+  full: boolean;
+  onSelect: (index: number) => void;
 };
 
-export interface IPropsCustomImageSlider {
-  _width: number;
-  _height: number;
-  images: ImageInfoPairsType[];
-  showBullets?: boolean;
-  showNavs?: boolean;
-  slideShow?: {
-    periodicChange: number;
-    transTime?: number;
-  };
-}
+function Filmstrip({ images, index, full, onSelect }: FilmstripProps) {
+  const rail = useRef<HTMLDivElement>(null);
+  const active = useRef<HTMLButtonElement>(null);
 
-export interface IPropsCustomImageDivSlider {
-  width: number;
-  height: number;
-  images: JSX.Element[];
-  showBullets?: boolean;
-  showNavs?: boolean;
-  slideShow?: {
-    periodicChange: number;
-    transTime?: number;
-  };
-}
-
-const CustomImageSlider = ({
-  _width,
-  _height,
-  images,
-  showBullets,
-  showNavs,
-  slideShow,
-}: IPropsCustomImageSlider) => {
-  const imageLength = images.length;
-  const widthEff = _width > 1200 ? 1200 : _width;
-  const heightEff = _width > 1200 ? 560 : _height;
-  const transitionTime = slideShow?.transTime ?? 0.42;
-
-  const [index, setIndex] = useState(0);
-  const [isHovering, setIsHovering] = useState(false);
-  const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
-  const touchStartXRef = useRef<number | null>(null);
-  const sliderShellRef = useRef<HTMLDivElement>(null);
-
-  const currentImage = images[index];
-  const progress = useMemo(
-    () => (imageLength > 0 ? ((index + 1) / imageLength) * 100 : 0),
-    [imageLength, index]
-  );
-  const canAutoPlay = Boolean(slideShow && slideShow.periodicChange < 99000 && imageLength > 1);
-
-  useEffect(() => {
-    setIndex(0);
-  }, [images]);
-
-  useEffect(() => {
-    if (!canAutoPlay || isHovering || isFullscreenOpen) return;
-
-    const timeoutId = window.setTimeout(() => {
-      setIndex((prev) => (prev + 1) % imageLength);
-    }, slideShow?.periodicChange ?? 5000);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [
-    canAutoPlay,
-    imageLength,
-    index,
-    isFullscreenOpen,
-    isHovering,
-    slideShow?.periodicChange,
-  ]);
-
-  useEffect(() => {
-    if (!isFullscreenOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isFullscreenOpen]);
-
-  const isSliderFocused = () => {
-    if (!sliderShellRef.current) return false;
-    return sliderShellRef.current.contains(document.activeElement);
-  };
-
-  useEffect(() => {
-    const keyDownHandler = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      const eventTarget = event.target as HTMLElement | null;
-      if (eventTarget && ["INPUT", "TEXTAREA", "SELECT"].includes(eventTarget.tagName)) return;
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-      if (key === "f" || event.code === "KeyF") {
-        event.preventDefault();
-        setIsFullscreenOpen((prev) => !prev);
-        return;
-      }
-      if (event.key === "Escape" && isFullscreenOpen) {
-        event.preventDefault();
-        setIsFullscreenOpen(false);
-        return;
-      }
-
-      const keyboardEnabled = isFullscreenOpen || isSliderFocused() || isHovering;
-      if (!keyboardEnabled) return;
-
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        setIndex((prev) => (prev - 1 + imageLength) % imageLength);
-        return;
-      }
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        setIndex((prev) => (prev + 1) % imageLength);
-        return;
-      }
-    };
-
-    window.addEventListener("keydown", keyDownHandler);
-    return () => {
-      window.removeEventListener("keydown", keyDownHandler);
-    };
-  }, [imageLength, isFullscreenOpen, isHovering]);
-
-  const goPrev = () => {
-    if (imageLength === 0) return;
-    setIndex((prev) => (prev - 1 + imageLength) % imageLength);
-  };
-
-  const goNext = () => {
-    if (imageLength === 0) return;
-    setIndex((prev) => (prev + 1) % imageLength);
-  };
-
-  const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    touchStartXRef.current = event.touches[0].clientX;
-  };
-
-  const onTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
-    if (touchStartXRef.current === null) return;
-    const delta = event.changedTouches[0].clientX - touchStartXRef.current;
-    touchStartXRef.current = null;
-
-    if (Math.abs(delta) < SWIPE_THRESHOLD) return;
-    if (delta > 0) {
-      goPrev();
-    } else {
-      goNext();
+  useLayoutEffect(() => {
+    const strip = rail.current!;
+    const button = active.current!;
+    const left = button.offsetLeft;
+    if (left < strip.scrollLeft || left + button.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = left - (strip.clientWidth - button.offsetWidth) / 2;
     }
-  };
+    if (strip.contains(document.activeElement)) button.focus({ preventScroll: true });
+  }, [index]);
 
-  if (imageLength === 0) {
+  return (
+    <Thumbnails ref={rail} role="group" aria-label="Thumbnails" $full={full}>
+      {images.map((image, i) => (
+        <button
+          type="button"
+          key={image.url}
+          ref={i === index ? active : null}
+          tabIndex={i === index ? 0 : -1}
+          aria-current={i === index ? "true" : undefined}
+          aria-label={`Go to photo ${i + 1}`}
+          onClick={() => onSelect(i)}
+        >
+          <img src={previewURL(image, 240)} alt="" loading="lazy" decoding="async" />
+        </button>
+      ))}
+    </Thumbnails>
+  );
+}
+
+function Photo({ image, alt, full }: { image: GalleryImage; alt: string; full: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const small = previewURL(image, 768);
+  const large = previewURL(image, 1440);
+  const primary = full ? image.url : large;
+  const fallback = full ? large : image.url;
+  if (failures > 1) return <Unavailable role="status">Photo unavailable</Unavailable>;
+
+  return (
+    <>
+      {!loaded && <img className="placeholder" src={previewURL(image, 240)} alt="" />}
+      <img
+        alt={alt}
+        decoding="async"
+        src={failures ? fallback : primary}
+        srcSet={full || failures ? undefined : `${small} 768w, ${large} 1440w`}
+        sizes="(max-width: 1280px) 100vw, 1248px"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailures(value => value + 1)}
+      />
+    </>
+  );
+}
+
+export default function CustomImageSlider({ album }: { album: Album }) {
+  const { images, country } = album;
+  const count = images.length;
+  const [index, setIndex] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [seconds, setSeconds] = useState(5);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+
+  const move = useCallback((step: number) => {
+    setIndex(current => (current + step + count) % count);
+  }, [count]);
+
+  useEffect(() => {
+    if (!playing || count < 2) return;
+    let timer: number;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (!document.hidden) timer = window.setTimeout(() => move(1), seconds * 1000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [playing, index, seconds, count, move]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable]")) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        move(event.key === "ArrowLeft" ? -1 : 1);
+      } else if (!event.repeat && (event.key.toLowerCase() === "f" || event.code === "KeyF")) {
+        event.preventDefault();
+        setFullscreen(open => !open);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [move]);
+
+  function startSwipe(event: React.TouchEvent) {
+    const first = event.touches[0];
+    touch.current = event.touches.length === 1 ? { x: first.clientX, y: first.clientY } : null;
+  }
+
+  function endSwipe(event: React.TouchEvent) {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || event.touches.length) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
+  }
+
+  const image = images[index];
+  const { title, date, subtitle, map } = photoDetails(image, country);
+  const alt = image.alt || `${title}, ${country} · Photo ${index + 1}`;
+
+  function viewer(full: boolean) {
+    const photo = <Photo key={image.url} image={image} alt={alt} full={full} />;
     return (
-      <CustomImageSliderWrapper>
-        <EmptyState>No images available.</EmptyState>
-      </CustomImageSliderWrapper>
+      <Viewer $full={full} aria-label={`${country} photos`} aria-roledescription="carousel">
+        <Stage
+          $full={full}
+          onTouchStart={startSwipe}
+          onTouchEnd={endSwipe}
+          onTouchCancel={() => { touch.current = null; }}
+        >
+          {full ? photo : (
+            <Enlarge type="button" aria-label={`Open photo in fullscreen — ${alt}`} onClick={() => setFullscreen(true)}>
+              {photo}
+            </Enlarge>
+          )}
+          {count > 1 && (
+            <>
+              <Arrow type="button" onClick={() => move(-1)} aria-label="Previous photo" title="Previous (←)">
+                <FontAwesomeIcon icon={faChevronLeft} />
+              </Arrow>
+              <Arrow type="button" onClick={() => move(1)} aria-label="Next photo" title="Next (→)">
+                <FontAwesomeIcon icon={faChevronRight} />
+              </Arrow>
+            </>
+          )}
+        </Stage>
+        <Toolbar $full={full}>
+          <Caption aria-live={playing ? "off" : "polite"} aria-atomic="true">
+            <ScreenReaderText>Photo {index + 1} of {count}. {alt}.</ScreenReaderText>
+            <strong>{title}</strong>
+            {date && <span>{date}</span>}
+            <a href={map} target="_blank" rel="noopener noreferrer" aria-label={`View ${title} on Google Maps`}>
+              <FontAwesomeIcon icon={faLocationDot} /> Map
+            </a>
+          </Caption>
+          <Controls>
+            <span>{index + 1} / {count}</span>
+            {count > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPlaying(value => !value)}
+                  aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+                >
+                  <FontAwesomeIcon icon={playing ? faPause : faPlay} />
+                  {playing ? "Pause" : "Play"}
+                </button>
+                <select
+                  value={seconds}
+                  aria-label="Slideshow interval"
+                  onChange={event => setSeconds(Number(event.target.value))}
+                >
+                  {[3, 5, 8].map(value => <option key={value} value={value}>{value} sec</option>)}
+                </select>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setFullscreen(!full)}
+              aria-label={full ? "Close fullscreen" : "Fullscreen"}
+              title={full ? "Close fullscreen (Esc)" : "Fullscreen (F)"}
+            >
+              <FontAwesomeIcon icon={full ? faXmark : faExpand} />
+            </button>
+          </Controls>
+        </Toolbar>
+        {!full && (subtitle || image.description) && (
+          <Description>{[subtitle, image.description].filter(Boolean).join(" · ")}</Description>
+        )}
+        {count > 1 && <Filmstrip images={images} index={index} full={full} onSelect={setIndex} />}
+      </Viewer>
     );
   }
 
   return (
-    <CustomImageSliderWrapper>
-      <SliderShell
-        ref={sliderShellRef}
-        width={widthEff}
-        tabIndex={0}
-        onClick={() => sliderShellRef.current?.focus()}
-        onMouseEnter={() => setIsHovering(true)}
-        onMouseLeave={() => setIsHovering(false)}
-      >
-        <Viewport height={heightEff} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <ProgressTrack>
-            <ProgressActive progress={progress} />
-          </ProgressTrack>
-
-          <Track index={index} transitionTime={transitionTime}>
-            {images.map((image, imageIndex) => (
-              <Slide key={`${image.url}-${imageIndex}`}>
-                <SlideImage
-                  src={image.url}
-                  alt={image.title ?? `Gallery image ${imageIndex + 1}`}
-                  loading={Math.abs(imageIndex - index) <= 1 ? "eager" : "lazy"}
-                  onClick={() => setIsFullscreenOpen(true)}
-                />
-              </Slide>
-            ))}
-          </Track>
-
-          {showNavs && imageLength > 1 && (
-            <>
-              <NavButton type="button" onClick={goPrev} $left aria-label="Previous image">
-                <FontAwesomeIcon icon={faChevronLeft} />
-              </NavButton>
-              <NavButton type="button" onClick={goNext} aria-label="Next image">
-                <FontAwesomeIcon icon={faChevronRight} />
-              </NavButton>
-            </>
-          )}
-
-          <TopActions>
-            <TopActionButton type="button" onClick={() => setIsFullscreenOpen(true)}>
-              <FontAwesomeIcon icon={faMaximize} />
-              Fullscreen
-            </TopActionButton>
-          </TopActions>
-
-          <IndexBadge>
-            {index + 1} / {imageLength}
-          </IndexBadge>
-        </Viewport>
-
-        <MetaPanel>
-          <MetaTop>
-            <MetaTitle>{currentImage.title ?? `Photo ${index + 1}`}</MetaTitle>
-            {currentImage.location && (
-              <LocationAnchor href={currentImage.location} target="_blank" rel="noreferrer">
-                <FontAwesomeIcon icon={faLocationDot} />
-                Map
-              </LocationAnchor>
-            )}
-          </MetaTop>
-
-          {currentImage.subtitle && <MetaSubtitle>{currentImage.subtitle}</MetaSubtitle>}
-          <MetaDescription>{currentImage.description ?? "Click image or press F to enter fullscreen."}</MetaDescription>
-          <MetaHint>Keyboard: ← / → move, F fullscreen, ESC close.</MetaHint>
-        </MetaPanel>
-
-        {showBullets && imageLength > 1 && (
-          <ThumbRail>
-            {images.map((image, imageIndex) => (
-              <ThumbButton
-                key={`${image.url}-thumb-${imageIndex}`}
-                type="button"
-                onClick={() => setIndex(imageIndex)}
-                $active={index === imageIndex}
-                aria-label={`Go to image ${imageIndex + 1}`}
-              >
-                <ThumbImage
-                  src={image.url}
-                  alt={image.title ?? `Thumbnail ${imageIndex + 1}`}
-                  loading="lazy"
-                />
-              </ThumbButton>
-            ))}
-          </ThumbRail>
-        )}
-      </SliderShell>
-
-      {isFullscreenOpen && (
-        <FullscreenOverlay onClick={() => setIsFullscreenOpen(false)}>
-          <FullscreenPanel onClick={(event) => event.stopPropagation()}>
-            <FullscreenHeader>
-              <FullscreenTitle>
-                {currentImage.title ?? `Photo ${index + 1}`} ({index + 1}/{imageLength})
-              </FullscreenTitle>
-              <FullscreenButtons>
-                {currentImage.location && (
-                  <FullscreenLink href={currentImage.location} target="_blank" rel="noreferrer">
-                    <FontAwesomeIcon icon={faLocationDot} />
-                    Map
-                  </FullscreenLink>
-                )}
-                <CloseButton type="button" onClick={() => setIsFullscreenOpen(false)} aria-label="Close fullscreen">
-                  <FontAwesomeIcon icon={faXmark} />
-                </CloseButton>
-              </FullscreenButtons>
-            </FullscreenHeader>
-
-            <FullscreenViewport onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-              <FullscreenImage src={currentImage.url} alt={currentImage.title ?? `Gallery image ${index + 1}`} />
-              {imageLength > 1 && (
-                <>
-                  <FullscreenNavButton type="button" onClick={goPrev} $left aria-label="Previous image">
-                    <FontAwesomeIcon icon={faChevronLeft} />
-                  </FullscreenNavButton>
-                  <FullscreenNavButton type="button" onClick={goNext} aria-label="Next image">
-                    <FontAwesomeIcon icon={faChevronRight} />
-                  </FullscreenNavButton>
-                </>
-              )}
-            </FullscreenViewport>
-
-            {showBullets && imageLength > 1 && (
-              <FullscreenThumbRail>
-                {images.map((image, imageIndex) => (
-                  <ThumbButton
-                    key={`${image.url}-fullscreen-thumb-${imageIndex}`}
-                    type="button"
-                    onClick={() => setIndex(imageIndex)}
-                    $active={index === imageIndex}
-                  >
-                    <ThumbImage
-                      src={image.url}
-                      alt={image.title ?? `Thumbnail ${imageIndex + 1}`}
-                      loading="lazy"
-                    />
-                  </ThumbButton>
-                ))}
-              </FullscreenThumbRail>
-            )}
-          </FullscreenPanel>
-        </FullscreenOverlay>
+    <>
+      {viewer(false)}
+      {fullscreen && (
+        <ImageDialog label={`${country} fullscreen`} onClose={() => setFullscreen(false)}>
+          {viewer(true)}
+        </ImageDialog>
       )}
-    </CustomImageSliderWrapper>
+    </>
   );
-};
+}
 
-const CustomImageSliderWrapper = styled.div`
+const Viewer = styled.section<{ $full: boolean }>`
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: 12px;
   width: 100%;
-`;
-
-const EmptyState = styled.div`
-  width: min(100%, 960px);
-  padding: 24px;
-  border-radius: 14px;
-  text-align: center;
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-weight: 600;
-`;
-
-const SliderShell = styled.div<{ width: number }>`
-  width: ${({ width }) => `${width}px`};
-  max-width: 1200px;
-  border-radius: 20px;
-  background: var(--color-surface-subtle);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card);
-  padding: 12px;
-  outline: none;
-
-  &:focus-visible {
-    box-shadow: 0 0 0 3px var(--umich-maize-glow-strong), var(--shadow-card);
-  }
-`;
-
-const Viewport = styled.div<{ height: number }>`
-  width: 100%;
-  height: ${({ height }) => `${height}px`};
-  border-radius: 15px;
-  overflow: hidden;
-  background: var(--color-dark-surface);
-  position: relative;
-  user-select: none;
-`;
-
-const ProgressTrack = styled.div`
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 5px;
-  background: var(--color-surface-glass-subtle);
-  z-index: 3;
-`;
-
-const ProgressActive = styled.div<{ progress: number }>`
-  width: ${({ progress }) => `${progress}%`};
-  height: 100%;
-  background: var(--umich-maize);
-  transition: width 0.25s ease;
-`;
-
-const Track = styled.div<{ index: number; transitionTime: number }>`
-  width: 100%;
-  height: 100%;
-  display: flex;
-  transform: translateX(${({ index }) => `-${index * 100}%`});
-  transition: transform ${({ transitionTime }) => `${transitionTime}s`} cubic-bezier(0.22, 0.61, 0.36, 1);
-`;
-
-const Slide = styled.div`
-  min-width: 100%;
-  height: 100%;
-`;
-
-const SlideImage = styled.img`
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  cursor: zoom-in;
-`;
-
-const NavButton = styled.button<{ $left?: boolean }>`
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--color-dark-control);
-  color: var(--color-on-navy);
-  cursor: pointer;
-  position: absolute;
-  top: 50%;
-  ${({ $left }) => ($left ? "left: 12px;" : "right: 12px;")}
-  transform: translateY(-50%);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &:hover {
-    background: var(--color-dark-control-hover);
-  }
-`;
-
-const TopActions = styled.div`
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 4;
-  display: flex;
-  gap: 8px;
-`;
-
-const TopActionButton = styled.button`
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-surface-glass);
-  color: var(--color-text-strong);
-  padding: 6px 11px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-
-  &:hover {
-    background: var(--color-surface);
-  }
-`;
-
-const IndexBadge = styled.div`
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  z-index: 4;
-  border-radius: 999px;
-  background: var(--color-dark-badge);
-  color: var(--color-on-navy);
-  font-size: 12px;
-  font-weight: 700;
-  padding: 5px 11px;
-`;
-
-const MetaPanel = styled.div`
-  margin-top: 10px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 13px;
-  padding: 12px 14px 11px;
-`;
-
-const MetaTop = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-`;
-
-const MetaTitle = styled.div`
   color: var(--color-text);
-  font-size: 18px;
-  font-weight: 800;
-`;
+  --action-color: var(--color-link);
+  --label-color: var(--color-text-muted);
+  --control-surface: var(--color-surface-muted);
+  --focus-ring: var(--color-link);
 
-const LocationAnchor = styled.a`
-  color: var(--color-link);
-  font-size: 13px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  text-decoration: none;
-`;
+  ${({ $full }) => $full && `
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    padding: 14px 18px;
+    background: var(--color-dark-surface);
+    color: var(--color-on-dark);
+    --action-color: var(--color-on-dark-link);
+    --label-color: var(--color-on-navy-muted);
+    --control-surface: var(--color-dark-surface-raised);
+    --focus-ring: var(--color-on-dark-link);
+  `}
 
-const MetaSubtitle = styled.div`
-  margin-top: 4px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-  font-weight: 600;
-`;
-
-const MetaDescription = styled.div`
-  margin-top: 8px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-  line-height: 1.36;
-`;
-
-const MetaHint = styled.div`
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--color-text-faint);
-`;
-
-const ThumbRail = styled.div`
-  margin-top: 10px;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-
-  &::-webkit-scrollbar {
-    height: 7px;
+  button, select {
+    border: none;
+    background: transparent;
   }
-  &::-webkit-scrollbar-thumb {
-    background: var(--color-border-strong);
-    border-radius: 999px;
+
+  :is(a, button, select):focus-visible {
+    outline-color: var(--focus-ring);
+  }
+
+  @media (max-width: 640px) {
+    gap: 8px;
+    padding: ${({ $full }) => $full ? "10px" : "0"};
   }
 `;
 
-const ThumbButton = styled.button<{ $active: boolean }>`
-  width: 74px;
-  height: 52px;
-  padding: 0;
-  border: ${({ $active }) => ($active ? "2px solid var(--umich-navy)" : "1px solid var(--color-border-strong)")};
-  border-radius: 10px;
+const Stage = styled.div<{ $full: boolean }>`
+  position: relative;
   overflow: hidden;
-  background: var(--color-surface-muted);
-  cursor: pointer;
-  flex: 0 0 auto;
-`;
-
-const ThumbImage = styled.img`
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-`;
-
-const FullscreenOverlay = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: var(--color-overlay-strong);
-  backdrop-filter: blur(2px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 16px;
-`;
-
-const FullscreenPanel = styled.div`
-  width: min(98vw, 1440px);
-  max-height: 96vh;
-  border-radius: 18px;
+  aspect-ratio: 4000 / 1868;
+  max-height: ${({ $full }) => $full ? "none" : "64vh"};
+  flex: ${({ $full }) => $full ? "1" : "none"};
+  min-height: 0;
+  border-radius: ${({ $full }) => $full ? "0" : "12px"};
   background: var(--color-dark-surface);
-  border: 1px solid var(--color-dark-border);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+
+  img { width: 100%; height: 100%; display: block; object-fit: contain; position: absolute; inset: 0; }
+  img.placeholder { filter: blur(6px); }
+  button:focus-visible { outline-color: var(--color-on-dark); }
 `;
 
-const FullscreenHeader = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: var(--color-dark-rail);
+const Unavailable = styled.span`
+  display: grid;
+  height: 100%;
+  place-items: center;
   color: var(--color-on-dark);
 `;
 
-const FullscreenTitle = styled.div`
-  font-size: 14px;
-  font-weight: 700;
-`;
-
-const FullscreenButtons = styled.div`
-  display: flex;
-  gap: 8px;
-  align-items: center;
-`;
-
-const FullscreenLink = styled.a`
-  text-decoration: none;
-  color: var(--color-on-dark-link);
-  font-size: 13px;
-  font-weight: 700;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-`;
-
-const CloseButton = styled.button`
-  border: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--color-surface-glass-subtle);
-  color: var(--color-on-navy);
-  cursor: pointer;
-`;
-
-const FullscreenViewport = styled.div`
-  width: 100%;
-  height: min(80vh, 960px);
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-`;
-
-const FullscreenImage = styled.img`
+const Enlarge = styled.button`
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  && { cursor: zoom-in; }
+  &&:focus-visible { outline-offset: -5px; }
 `;
 
-const FullscreenNavButton = styled.button<{ $left?: boolean }>`
-  width: 52px;
-  height: 52px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--color-surface-glass-subtle);
-  color: var(--color-on-navy);
-  cursor: pointer;
+const Arrow = styled.button`
   position: absolute;
   top: 50%;
-  ${({ $left }) => ($left ? "left: 16px;" : "right: 16px;")}
+  left: 12px;
   transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transition: background-color 150ms;
+
+  && { background: var(--color-dark-control); color: var(--color-on-navy); }
+  &&:hover { background: var(--color-dark-control-hover); }
+  &:last-child { left: auto; right: 12px; }
+
+  @media (max-width: 540px) {
+    left: 5px;
+    width: 36px;
+    height: 36px;
+    &:last-child { right: 5px; }
+  }
+`;
+
+const Toolbar = styled.div<{ $full: boolean }>`
+  display: flex;
+  order: ${({ $full }) => $full ? "-1" : "0"};
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  line-height: 1.4;
+
+  @media (max-width: 640px) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+`;
+
+const Caption = styled.div`
+  display: flex;
+  align-items: baseline;
+  flex: 1;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+
+  strong { font-size: 19px; letter-spacing: -0.02em; }
+  span { color: var(--label-color); font-size: 13px; }
+  a { color: var(--action-color); font-size: 13px; font-weight: 600; padding-block: 5px; }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+`;
+
+const ScreenReaderText = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+`;
+
+const Controls = styled.div`
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  span { margin-right: 10px; color: var(--label-color); }
+
+  button, select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding-inline: 10px;
+    border-radius: 7px;
+    background: var(--control-surface);
+  }
+
+  button:hover, select:hover { color: var(--action-color); }
+  button:last-child { font-size: 17px; width: 38px; }
+  @media (max-width: 640px) {
+    span { margin-right: auto; }
+    button, select { padding-inline: 8px; height: 40px; }
+  }
 `;
 
-const FullscreenThumbRail = styled.div`
+const Description = styled.p`
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--label-color);
+`;
+
+const Thumbnails = styled.div<{ $full: boolean }>`
+  position: relative;
   display: flex;
-  gap: 8px;
+  flex-shrink: 0;
+  gap: 6px;
   overflow-x: auto;
-  padding: 10px 12px 12px;
-  background: var(--color-dark-rail);
-`;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: var(--color-image-scrollbar) transparent;
+  scrollbar-width: thin;
+  padding-block: 3px 7px;
 
-export default CustomImageSlider;
+  button {
+    width: clamp(76px, 9vw, 112px);
+    flex: 0 0 auto;
+    padding: 2px;
+    aspect-ratio: 1.8;
+    border: 2px solid transparent;
+    border-radius: 9px;
+    opacity: 0.68;
+    transition: opacity 160ms;
+  }
+
+  img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 5px; }
+  button:hover, button[aria-current] { opacity: 1; }
+  button[aria-current] { border-color: var(--action-color); }
+  button:focus-visible { outline-offset: -2px; }
+
+  ${({ $full }) => !$full && `
+    @media (max-width: 640px) {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      button { width: 100%; aspect-ratio: 1.6; }
+    }
+  `}
+`;

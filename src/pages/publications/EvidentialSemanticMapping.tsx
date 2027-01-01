@@ -86,8 +86,10 @@ export const EvidentialSemanticMapping = () => {
         </FlexRowCenter>
         <FlexColumnStartCenter marginTop="5px" marginBottom="15px">
             <FlexRowCenter marginTop="0px" marginBottom="5px">
-                <SPAN fontSize="20px" color="hp-purple" fontWeight="700">Nominated on Best Cognitive Robotics Papers Finalists</SPAN>
-                <IconImg src={EXTERNAL_ICON_URL} onClick={() => window.open('https://ras.papercept.net/conferences/conferences/IROS24/program/IROS24_ContentListWeb_2.html#tuat2', '_blank')} className="clickable small" />
+                <SPAN fontSize="20px" color="hp-purple" fontWeight="700">{EvSemMapObj.highlight}</SPAN>
+                <a href="https://www.proceedings.com/content/077/077922webtoc.pdf#page=40" target="_blank" rel="noopener noreferrer">
+                    <IconImg src={EXTERNAL_ICON_URL} alt="IROS 2024 Cognitive Robotics session (PDF, page 40)" className="clickable small" />
+                </a>
             </FlexRowCenter>
         </FlexColumnStartCenter>
         <FlexRowCenter>
