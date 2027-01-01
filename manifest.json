@@ -3,17 +3,17 @@
   "name": "VKJYOUNG Homepage",
   "icons": [
     {
-      "src": "HP_LOGO.png",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "public/Portrait-96.png",
+      "sizes": "96x96",
+      "type": "image/png"
     },
     {
-      "src": "HP_LOGO.png",
+      "src": "public/Portrait-192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "HP_LOGO.png",
+      "src": "public/Portrait-512.png",
       "type": "image/png",
       "sizes": "512x512"
     }
